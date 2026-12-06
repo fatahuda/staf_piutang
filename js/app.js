@@ -213,7 +213,9 @@ function renderApp() {
         let isLunas = item.Kategori.includes('Lunas');
         let bgRowClass = isLunas ? "bg-emerald-200 hover:bg-emerald-300" : (item.Kategori === 'Piutang' ? "bg-rose-200 hover:bg-rose-300" : "bg-blue-200 hover:bg-blue-300");
         let teksKategori = item.Kategori.replace(' Lunas', '');
-        let teksStatus = isLunas ? '<span class="px-2 py-0.5 rounded text-[10px] sm:text-xs font-bold bg-emerald-700 text-white">Lunas</span>' : `<span class="px-2 py-0.5 rounded text-[10px] sm:text-xs font-bold ${item.Kategori === 'Piutang' ? 'bg-rose-700' : 'bg-blue-700'} text-white">Belum Lunas</span>`;
+        let teksStatus = isLunas
+            ? '<span class="px-2 py-0.5 rounded text-[10px] sm:text-xs font-bold bg-emerald-700 text-white whitespace-nowrap">Lunas</span>'
+            : `<span class="px-2 py-0.5 rounded text-[10px] sm:text-xs font-bold ${item.Kategori === 'Piutang' ? 'bg-rose-700' : 'bg-blue-700'} text-white whitespace-nowrap">Belum Lunas</span>`;
         let isChecked = itemTerpilihSet.has(item.ID);
         let tglFmt = formatTanggalIndo(item.Tanggal);
         const { jumlahAwal, sisa } = hitungRingkasanTransaksi(item);
@@ -223,20 +225,24 @@ function renderApp() {
         let tr = document.createElement('tr');
         tr.className = `${bgRowClass} transition-colors`;
         tr.innerHTML = `
-            <td class="p-3 text-center flex items-center justify-center gap-1.5">
-                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="togglePilihItem('${item.ID}')" class="w-4 h-4 rounded cursor-pointer">
-                <button type="button" onclick="bukaDetailTransaksi('${item.ID}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 p-1.5 rounded-lg text-xs font-bold cursor-pointer">🔍</button>
+            <td class="p-3 text-center whitespace-nowrap">
+                <div class="flex items-center justify-center gap-1.5">
+                    <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="togglePilihItem('${item.ID}')" class="w-4 h-4 rounded cursor-pointer">
+                    <button type="button" onclick="bukaDetailTransaksi('${item.ID}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 p-1.5 rounded-lg text-xs font-bold cursor-pointer">🔍</button>
+                </div>
             </td>
-            <td class="p-3 text-slate-800 text-xs font-medium">${tglFmt}</td>
+            <td class="p-3 text-slate-800 text-xs font-medium whitespace-nowrap">${tglFmt}</td>
             <td class="p-3 font-bold text-slate-900">${item.Nama}</td>
-            <td class="p-3 font-semibold text-slate-800">${teksKategori}</td>
-            <td class="p-3 font-bold text-slate-900">Rp ${Number(nilaiTabel).toLocaleString('id-ID')}</td>
+            <td class="p-3 font-semibold text-slate-800 whitespace-nowrap">${teksKategori}</td>
+            <td class="p-3 font-bold text-slate-900 whitespace-nowrap">Rp ${Number(nilaiTabel).toLocaleString('id-ID')}</td>
             <td class="p-3 text-slate-800 text-xs font-medium">${item.Keterangan || '-'}</td>
-            <td class="p-3">${teksStatus}</td>
-            <td class="p-3 text-center flex items-center justify-center gap-1.5 flex-wrap">
-                ${bisaAlih ? `<button type="button" onclick="bukaModalAlihkanPiutang(['${item.ID}'])" class="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer" title="Titip Bayar / Alihkan ke Pihak Lain">Alihkan</button>` : ''}
-                ${!isLunas ? `<button type="button" onclick="bukaModalPelunasan('${item.ID}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">Lunaskan</button>` : ''}
-                <button type="button" onclick="hapusDataOnline('${item.ID}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer">Hapus</button>
+            <td class="p-3 whitespace-nowrap">${teksStatus}</td>
+            <td class="p-3 text-center whitespace-nowrap">
+                <div class="flex items-center justify-center gap-1.5">
+                    ${bisaAlih ? `<button type="button" onclick="bukaModalAlihkanPiutang(['${item.ID}'])" class="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap" title="Titip Bayar / Alihkan ke Pihak Lain">Alihkan</button>` : ''}
+                    ${!isLunas ? `<button type="button" onclick="bukaModalPelunasan('${item.ID}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap">Lunaskan</button>` : ''}
+                    <button type="button" onclick="hapusDataOnline('${item.ID}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap">Hapus</button>
+                </div>
             </td>
         `;
         tabelDesktop.appendChild(tr);
