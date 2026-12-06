@@ -113,7 +113,7 @@ function renderDaftarPihak(pertahankanFokusCari = false) {
         }
 
         html += `
-            <div onclick="bukaDetailPihak('${info.nama.replace(/'/g, "\\'")}')" class="bg-slate-50 hover:bg-blue-50/50 border border-slate-200 hover:border-blue-300 p-3.5 rounded-xl transition cursor-pointer space-y-2">
+            <div onclick="bukaDetailPihak('${info.nama.replace(/'/g, "\'")}')" class="bg-slate-50 hover:bg-blue-50/50 border border-slate-200 hover:border-blue-300 p-3.5 rounded-xl transition cursor-pointer space-y-2">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <h4 class="font-bold text-slate-900 text-sm truncate">👤 ${info.nama}</h4>
@@ -191,13 +191,14 @@ function ambilDataDetailPihak(namaPihak) {
             if (!isLunas) sisaHutang += sisa;
         }
 
-        riwayatCicil.forEach(r => {
+        riwayatCicil.forEach((r, idx) => {
             cicilanGabungan.push({
                 tanggal: r.tanggal || item.Tanggal || '',
                 nominal: Number(r.nominal || 0),
                 kategori: kategoriAsli,
                 keterangan: item.Keterangan || '',
-                trxId: item.ID
+                trxId: item.ID,
+                cicilIdx: idx
             });
         });
     });
@@ -263,7 +264,7 @@ function bukaDetailPihak(namaPihak) {
         teksPosisi
     } = ambilDataDetailPihak(namaPihak);
 
-    const namaAman = namaPihak.replace(/'/g, "\\'");
+    const namaAman = namaPihak.replace(/'/g, "\'");
 
     let html = `
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -291,14 +292,18 @@ function bukaDetailPihak(namaPihak) {
                     <span class="font-bold text-amber-900">📜 Riwayat Cicilan Gabungan (Kronologis)</span>
                     <span class="font-bold text-amber-800">${formatRupiah(totalCicilPihak)}</span>
                 </div>
-                <div class="space-y-1 max-h-36 overflow-y-auto">
+                <div class="space-y-1 max-h-40 overflow-y-auto">
         `;
         cicilanGabungan.forEach((c, idx) => {
             const ketInfo = c.keterangan ? ` • ${c.keterangan}` : '';
             html += `
-                <div class="bg-white/90 border border-amber-100 px-2.5 py-1.5 rounded-lg flex justify-between items-center text-[11px]">
-                    <span class="text-slate-700 truncate pr-2">#${idx + 1} • ${formatTanggalIndo(c.tanggal)} (${c.kategori}${ketInfo})</span>
-                    <span class="font-bold text-amber-700 shrink-0">+${formatRupiah(c.nominal)}</span>
+                <div class="bg-white/90 border border-amber-100 px-2.5 py-1.5 rounded-lg flex justify-between items-center gap-2 text-[11px]">
+                    <span class="text-slate-700 truncate min-w-0">#${idx + 1} • ${formatTanggalIndo(c.tanggal)} (${c.kategori}${ketInfo})</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="font-bold text-amber-700">+${formatRupiah(c.nominal)}</span>
+                        <button type="button" onclick="editCicilanItem('${c.trxId}', ${c.cicilIdx})" class="bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold px-1.5 py-0.5 rounded text-[10px] cursor-pointer">Edit</button>
+                        <button type="button" onclick="hapusCicilanItem('${c.trxId}', ${c.cicilIdx})" class="bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-1.5 py-0.5 rounded text-[10px] cursor-pointer">Hapus</button>
+                    </div>
                 </div>
             `;
         });
@@ -333,9 +338,13 @@ function bukaDetailPihak(namaPihak) {
         if (riwayatCicil.length > 0) {
             html += `<div class="mt-2 pt-2 border-t border-slate-100 space-y-1"><p class="text-[10px] font-bold text-slate-400 uppercase">Riwayat Cicilan:</p>`;
             riwayatCicil.forEach((r, idx) => {
-                html += `<div class="text-[11px] flex justify-between text-slate-600 bg-slate-50 px-2 py-1 rounded">
-                    <span>Cicil ke-${idx+1} (${formatTanggalIndo(r.tanggal)})</span>
-                    <span class="font-bold text-amber-600">+Rp ${Number(r.nominal).toLocaleString('id-ID')}</span>
+                html += `<div class="text-[11px] flex justify-between items-center gap-2 text-slate-600 bg-slate-50 px-2 py-1 rounded">
+                    <span class="truncate">Cicil ke-${idx+1} (${formatTanggalIndo(r.tanggal)})</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="font-bold text-amber-600">+Rp ${Number(r.nominal).toLocaleString('id-ID')}</span>
+                        <button type="button" onclick="editCicilanItem('${item.ID}', ${idx})" class="bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold px-1.5 py-0.5 rounded text-[10px] cursor-pointer">Edit</button>
+                        <button type="button" onclick="hapusCicilanItem('${item.ID}', ${idx})" class="bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-1.5 py-0.5 rounded text-[10px] cursor-pointer">Hapus</button>
+                    </div>
                 </div>`;
             });
             html += `</div>`;
