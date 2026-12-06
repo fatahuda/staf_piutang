@@ -30,7 +30,7 @@ function renderIsiModalDetail(item) {
     let tglFmt = formatTanggalIndo(item.Tanggal);
     let isLunas = item.Kategori.includes('Lunas');
     let kategoriAsli = item.Kategori.replace(' Lunas', '');
-    
+
     document.getElementById('judulModalDetail').innerText = isModeEditSemua ? "✏️ Edit Detail" : "📋 Detail Transaksi";
     let konten = document.getElementById('kontenDetailTransaksi');
     let aksi = document.getElementById('aksiDetailTransaksi');
@@ -44,10 +44,19 @@ function renderIsiModalDetail(item) {
         if (riwayatList.length > 0) {
             listRiwayat.innerHTML = '';
             riwayatList.forEach((r, idx) => {
-                listRiwayat.innerHTML += `<div class="bg-slate-50 p-2 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
-                    <span>Cicil ke-${idx+1} (${formatTanggalIndo(r.tanggal)})</span>
-                    <span class="font-bold text-amber-600">+Rp ${Number(r.nominal).toLocaleString('id-ID')}</span>
-                </div>`;
+                const tglCicilFmt = r.tanggal ? formatTanggalIndo(r.tanggal) : '-';
+                listRiwayat.innerHTML += `
+                    <div class="bg-slate-50 p-2 rounded-xl border border-slate-200 flex justify-between items-center gap-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-semibold text-slate-800">Cicil ke-${idx + 1} (${tglCicilFmt})</div>
+                            <div class="font-bold text-amber-600">+Rp ${Number(r.nominal || 0).toLocaleString('id-ID')}</div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="editCicilanItem('${item.ID}', ${idx})" class="bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold px-2 py-1 rounded-lg text-[11px] cursor-pointer">Edit</button>
+                            <button type="button" onclick="hapusCicilanItem('${item.ID}', ${idx})" class="bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-2 py-1 rounded-lg text-[11px] cursor-pointer">Hapus</button>
+                        </div>
+                    </div>
+                `;
             });
         } else {
             listRiwayat.innerHTML = `<p class="text-slate-400 italic text-xs">Belum ada riwayat cicilan.</p>`;
@@ -67,7 +76,7 @@ function renderIsiModalDetail(item) {
         let btnAlih = (!isLunas && kategoriAsli === 'Piutang') ? `<button type="button" onclick="bukaModalAlihkanPiutang(['${item.ID}'])" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-3 rounded-xl text-xs cursor-pointer">Alihkan</button>` : '';
         let btnCicil = !isLunas ? `<button type="button" onclick="bukaModalCicil('${item.ID}')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-3 rounded-xl text-xs cursor-pointer">Cicil</button>` : '';
         let btnLunas = !isLunas ? `<button type="button" onclick="bukaModalPelunasan('${item.ID}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-xs cursor-pointer">Lunaskan</button>` : '';
-        
+
         aksi.innerHTML = `
             <button type="button" onclick="toggleModeEditSemua()" class="bg-amber-600 text-white font-bold py-2 px-3 rounded-xl text-xs cursor-pointer mr-auto">Edit</button>
             ${btnAlih} ${btnCicil} ${btnLunas}
@@ -88,6 +97,138 @@ function renderIsiModalDetail(item) {
             <button type="button" onclick="simpanEditSemuaDetail('${item.ID}')" class="bg-blue-600 text-white font-bold py-2 px-4 rounded-xl text-xs cursor-pointer">Simpan</button>
         `;
     }
+}
+
+async function terapkanPerubahanRiwayatCicilan(idTrx, riwayatBaru) {
+    const target = seluruhTransaksi.find(t => String(t.ID) === String(idTrx));
+    if (!target) return;
+
+    const akunTarget = target.Akun || akunAktif;
+    mintaVerifikasiPinJikaPerlu(akunTarget, async (pin) => {
+        const snap = ambilSnapshotState();
+        const { jumlahAwal } = hitungRingkasanTransaksi(target);
+        const totalCicilBaru = riwayatBaru.reduce((sum, r) => sum + (Number(r.nominal) || 0), 0);
+        const dasarAwal = jumlahAwal > 0 ? jumlahAwal : Math.max(Number(target.Jumlah) || 0, totalCicilBaru);
+        const sisaBaru = Math.max(0, dasarAwal - totalCicilBaru);
+        const kategoriAsli = String(target.Kategori || '').replace(' Lunas', '');
+        const kategoriBaru = sisaBaru === 0 ? `${kategoriAsli} Lunas` : kategoriAsli;
+
+        const riwayatTerhitung = riwayatBaru.map((r, idx) => {
+            const kumulatifSampaiSini = riwayatBaru
+                .slice(0, idx + 1)
+                .reduce((s, itemR) => s + (Number(itemR.nominal) || 0), 0);
+            return {
+                tanggal: r.tanggal || new Date().toISOString().split('T')[0],
+                nominal: Math.max(0, Number(r.nominal) || 0),
+                sisa: Math.max(0, dasarAwal - kumulatifSampaiSini)
+            };
+        });
+
+        target.JumlahAwal = dasarAwal;
+        target.Jumlah = sisaBaru;
+        target.Kategori = kategoriBaru;
+        if (sisaBaru > 0) {
+            target.TanggalPelunasan = '';
+        }
+
+        const key = 'riwayat_cicil_' + idTrx;
+        if (riwayatTerhitung.length > 0) {
+            localStorage.setItem(key, JSON.stringify(riwayatTerhitung));
+            riwayatCicilanServer[String(idTrx)] = riwayatTerhitung;
+        } else {
+            localStorage.removeItem(key);
+            delete riwayatCicilanServer[String(idTrx)];
+        }
+
+        renderApp();
+        if (String(idTrxDetailAktif) === String(idTrx)) {
+            renderIsiModalDetail(target);
+        }
+
+        await kirimPostMutasi({
+            action: 'editCicilan',
+            id: String(idTrx),
+            riwayatCicilan: riwayatTerhitung,
+            totalCicilan: totalCicilBaru,
+            sisaJumlah: sisaBaru,
+            jumlahAwal: dasarAwal,
+            kategoriBaru: kategoriBaru,
+            akun: akunTarget,
+            pin: pin
+        }, snap, 'Gagal menyimpan perubahan cicilan ke server.');
+    });
+}
+
+async function editCicilanItem(idTrx, idx) {
+    const target = seluruhTransaksi.find(t => String(t.ID) === String(idTrx));
+    if (!target) return;
+    const riwayatLama = ambilRiwayatCicilanTrx(idTrx).map(r => ({ ...r }));
+    const itemCicil = riwayatLama[idx];
+    if (!itemCicil) return;
+
+    const nominalInput = await tampilkanPrompt(
+        `Masukkan nominal baru untuk Cicil ke-${idx + 1} (${target.Nama}):`,
+        {
+            judul: 'Edit Nominal Cicilan',
+            ikon: '✏️',
+            nilaiAwal: String(Number(itemCicil.nominal) || 0),
+            placeholder: 'Contoh: 25000',
+            teksOk: 'Simpan Cicilan',
+            wajibIsi: true,
+            pesanWajib: 'Nominal cicilan harus lebih dari 0.'
+        }
+    );
+    if (nominalInput === null) return;
+
+    const nominalBaru = Number(String(nominalInput).replace(/[^0-9]/g, '')) || 0;
+    if (nominalBaru <= 0) {
+        await tampilkanAlert('Nominal cicilan harus lebih dari Rp 0.', 'Validasi Cicilan', '⚠️');
+        return;
+    }
+
+    const tglInput = await tampilkanPrompt(
+        'Masukkan tanggal cicilan (format YYYY-MM-DD):',
+        {
+            judul: 'Tanggal Cicilan',
+            ikon: '📅',
+            nilaiAwal: ambilTanggalISO(itemCicil.tanggal) || new Date().toISOString().split('T')[0],
+            placeholder: 'YYYY-MM-DD',
+            teksOk: 'Lanjutkan',
+            wajibIsi: true,
+            pesanWajib: 'Tanggal cicilan tidak boleh kosong.'
+        }
+    );
+    if (tglInput === null) return;
+
+    riwayatLama[idx] = {
+        ...itemCicil,
+        tanggal: ambilTanggalISO(tglInput) || itemCicil.tanggal || new Date().toISOString().split('T')[0],
+        nominal: nominalBaru
+    };
+
+    await terapkanPerubahanRiwayatCicilan(idTrx, riwayatLama);
+}
+
+async function hapusCicilanItem(idTrx, idx) {
+    const target = seluruhTransaksi.find(t => String(t.ID) === String(idTrx));
+    if (!target) return;
+    const riwayatLama = ambilRiwayatCicilanTrx(idTrx).map(r => ({ ...r }));
+    const itemCicil = riwayatLama[idx];
+    if (!itemCicil) return;
+
+    const yakin = await tampilkanConfirm(
+        `Hapus Cicil ke-${idx + 1} sebesar ${formatRupiah(itemCicil.nominal)} untuk "${target.Nama}"? Sisa tagihan akan dihitung ulang.`,
+        {
+            judul: 'Hapus Cicilan',
+            ikon: '🗑️',
+            teksOk: 'Ya, Hapus Cicilan',
+            bahaya: true
+        }
+    );
+    if (!yakin) return;
+
+    riwayatLama.splice(idx, 1);
+    await terapkanPerubahanRiwayatCicilan(idTrx, riwayatLama);
 }
 
 function toggleModeEditSemua() {
