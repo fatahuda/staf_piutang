@@ -1,62 +1,55 @@
-const CACHE_NAME = "buku-piutang-pwa-v2";
+const CACHE_NAME = 'staf-piutang-v1';
 const ASSETS_TO_CACHE = [
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png"
-  "./
+  './',
+  './index.html',
+  './manifest.json',
+  './css/style.css',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './js/api.js',
+  './js/app.js',
+  './js/config.js',
+  './js/dialog.js',
+  './js/direktori.js',
+  './js/export-excel.js',
+  './js/pin.js',
+  './js/state.js',
+  './js/transaksi.js',
+  './js/utils.js',
+  './js/wa-report.js'
 ];
 
-self.addEventListener("install", (event) => {
+self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE).catch(() => {});
+      return cache.addAll(ASSETS_TO_CACHE);
     })
   );
   self.skipWaiting();
 });
 
-self.addEventListener("activate", (event) => {
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
+    caches.keys().then((keys) => {
+      return Promise.all(
         keys
           .filter((key) => key !== CACHE_NAME)
           .map((key) => caches.delete(key))
-      )
-    )
+      );
+    })
   );
   self.clients.claim();
 });
 
-self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
 
-  const url = new URL(req.url);
-
-  // Jangan cache permintaan ke Google Apps Script / API eksternal
-  if (url.hostname.includes("script.google.com") || url.hostname.includes("googleusercontent.com")) {
-    return;
-  }
-
-  // Hanya tangani request same-origin untuk aset aplikasi
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(req).then((cachedRes) => {
-        const networkFetch = fetch(req)
-          .then((netRes) => {
-            if (netRes && netRes.status === 200 && netRes.type === "basic") {
-              const copyRes = netRes.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, copyRes));
-            }
-            return netRes;
-          })
-          .catch(() => cachedRes);
-
-        return cachedRes || networkFetch;
-      })
-    );
-  }
+  event.respondWith(
+    caches.match(event.request).then((cachedResponse) => {
+      if (cachedResponse) {
+        return cachedResponse;
+      }
+      return fetch(event.request);
+    })
+  );
 });
