@@ -60,8 +60,6 @@ function perbaruiVisibilitasGerbangAuth() {
 function gantiModeAuth(mode = 'masuk', opsi = {}) {
     const formLogin = document.getElementById('formLoginAkun');
     const formDaftar = document.getElementById('formDaftarAkun');
-    const formOtp = document.getElementById('formVerifikasiOtp');
-    const tabContainer = document.getElementById('tabAuthContainer');
     const tabMasuk = document.getElementById('tabBtnMasuk');
     const tabDaftar = document.getElementById('tabBtnDaftar');
 
@@ -71,48 +69,25 @@ function gantiModeAuth(mode = 'masuk', opsi = {}) {
         tampilkanPesanAuth('');
     }
 
-    formLogin.classList.add('hidden');
-    formDaftar.classList.add('hidden');
-    formOtp.classList.add('hidden');
-
-    if (mode === 'otp') {
-        tabContainer.classList.add('hidden');
-        formOtp.classList.remove('hidden');
-        document.getElementById('infoOtpAkun').innerText = (dataOtpMenunggu && dataOtpMenunggu.akun) || '-';
-        document.getElementById('infoOtpEmail').innerText = (dataOtpMenunggu && dataOtpMenunggu.email) || '-';
-        const inputOtp = document.getElementById('inputKodeOtp');
-        if (inputOtp) {
-            inputOtp.value = '';
-            setTimeout(() => inputOtp.focus(), 50);
-        }
-        return;
-    }
-
-    tabContainer.classList.remove('hidden');
     if (mode === 'daftar') {
+        formLogin.classList.add('hidden');
         formDaftar.classList.remove('hidden');
         tabDaftar.className = 'py-2 px-3 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-slate-900 shadow-2xs';
         tabMasuk.className = 'py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
     } else {
+        formDaftar.classList.add('hidden');
         formLogin.classList.remove('hidden');
         tabMasuk.className = 'py-2 px-3 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-slate-900 shadow-2xs';
         tabDaftar.className = 'py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
     }
 }
 
-function kembaliDariOtpKeDaftar() {
-    dataOtpMenunggu = null;
-    gantiModeAuth('daftar');
-}
-
-function selesaikanLoginSukses(akun, email, ingatSaya = true) {
+function selesaikanLoginSukses(akun, ingatSaya = true) {
     const namaBersih = String(akun || '').trim() || DEFAULT_AKUN;
-    const emailBersih = String(email || '').trim().toLowerCase();
 
     resetTampilanSandiAuth();
     sesiLoginAktif = {
         akun: namaBersih,
-        email: emailBersih,
         loginPada: new Date().toISOString()
     };
     simpanSesiLoginKeStorage(sesiLoginAktif, ingatSaya);
@@ -121,7 +96,6 @@ function selesaikanLoginSukses(akun, email, ingatSaya = true) {
     localStorage.setItem(AKUN_STORAGE_KEY, akunAktif);
     simpanDaftarAkunKeLocalStorage(ambilDaftarAkunTersimpan());
 
-    dataOtpMenunggu = null;
     statusFilter = 'Semua';
     itemTerpilihSet.clear();
 
@@ -132,7 +106,7 @@ function selesaikanLoginSukses(akun, email, ingatSaya = true) {
 
 async function prosesLoginAkun(event) {
     event.preventDefault();
-    const identifier = document.getElementById('loginIdentifier').value.trim();
+    const namaAkun = document.getElementById('loginIdentifier').value.trim();
     const sandi = document.getElementById('loginSandi').value;
     const ingatSaya = Boolean(document.getElementById('loginIngatSaya').checked);
     const btn = document.getElementById('btnSubmitLogin');
@@ -142,23 +116,13 @@ async function prosesLoginAkun(event) {
     tampilkanPesanAuth('');
 
     try {
-        const res = await masukAkunPengguna(identifier, sandi);
+        const res = await masukAkunPengguna(namaAkun, sandi);
         if (!res || res.status !== 'success') {
-            if (res && res.needOtp && res.email) {
-                dataOtpMenunggu = {
-                    akun: res.akun || identifier,
-                    email: res.email,
-                    ingatSaya: ingatSaya
-                };
-                gantiModeAuth('otp', { keepMessage: true });
-                tampilkanPesanAuth(res.message || 'Akun belum diverifikasi OTP.', 'info');
-                return;
-            }
             tampilkanPesanAuth((res && res.message) || 'Gagal masuk ke akun.', 'error');
             return;
         }
 
-        selesaikanLoginSukses(res.akun, res.email, ingatSaya);
+        selesaikanLoginSukses(res.akun || namaAkun, ingatSaya);
     } catch (err) {
         tampilkanPesanAuth('Gagal terhubung ke server: ' + (err && err.message ? err.message : 'Periksa koneksi internet.'), 'error');
     } finally {
@@ -170,93 +134,36 @@ async function prosesLoginAkun(event) {
 async function prosesDaftarAkunBaru(event) {
     event.preventDefault();
     const namaAkun = document.getElementById('daftarNamaAkun').value.trim();
-    const email = document.getElementById('daftarEmail').value.trim().toLowerCase();
     const sandi = document.getElementById('daftarSandi').value;
     const konfirmasi = document.getElementById('daftarKonfirmasiSandi').value;
     const btn = document.getElementById('btnSubmitDaftar');
 
+    if (sandi.length < 4) {
+        tampilkanPesanAuth('Kata sandi / PIN minimal 4 karakter.', 'error');
+        return;
+    }
     if (sandi !== konfirmasi) {
-        tampilkanPesanAuth('Konfirmasi kata sandi tidak cocok.', 'error');
+        tampilkanPesanAuth('Konfirmasi kata sandi / PIN tidak cocok.', 'error');
         return;
     }
 
     btn.disabled = true;
-    btn.innerText = 'Mengirim kode OTP...';
+    btn.innerText = 'Mendaftarkan akun...';
     tampilkanPesanAuth('');
 
     try {
-        const res = await daftarAkunDenganOtp(namaAkun, email, sandi);
+        const res = await daftarAkunSandi(namaAkun, sandi);
         if (!res || res.status !== 'success') {
             tampilkanPesanAuth((res && res.message) || 'Gagal mendaftarkan akun baru.', 'error');
             return;
         }
 
-        dataOtpMenunggu = {
-            akun: res.akun || namaAkun,
-            email: res.email || email,
-            ingatSaya: true
-        };
-        gantiModeAuth('otp', { keepMessage: true });
-        tampilkanPesanAuth(res.message || `Kode OTP 6 digit telah dikirim ke ${email}.`, 'success');
+        selesaikanLoginSukses(res.akun || namaAkun, true);
     } catch (err) {
-        tampilkanPesanAuth('Gagal mengirim OTP: ' + (err && err.message ? err.message : 'Periksa koneksi internet.'), 'error');
+        tampilkanPesanAuth('Gagal mendaftarkan akun: ' + (err && err.message ? err.message : 'Periksa koneksi internet.'), 'error');
     } finally {
         btn.disabled = false;
-        btn.innerText = 'Kirim Kode OTP Verifikasi';
-    }
-}
-
-async function prosesVerifikasiOtp(event) {
-    event.preventDefault();
-    if (!dataOtpMenunggu || !dataOtpMenunggu.email) {
-        tampilkanPesanAuth('Sesi pendaftaran tidak ditemukan. Silakan isi form daftar ulang.', 'error');
-        gantiModeAuth('daftar', { keepMessage: true });
-        return;
-    }
-
-    const kodeOtp = document.getElementById('inputKodeOtp').value.trim();
-    const btn = document.getElementById('btnSubmitOtp');
-
-    btn.disabled = true;
-    btn.innerText = 'Memverifikasi OTP...';
-    tampilkanPesanAuth('');
-
-    try {
-        const res = await verifikasiKodeOtpAkun(dataOtpMenunggu.email, kodeOtp);
-        if (!res || res.status !== 'success') {
-            tampilkanPesanAuth((res && res.message) || 'Kode OTP tidak valid.', 'error');
-            return;
-        }
-
-        const akunAktifBaru = res.akun || dataOtpMenunggu.akun;
-        const emailAktifBaru = res.email || dataOtpMenunggu.email;
-        const ingatSaya = dataOtpMenunggu.ingatSaya !== false;
-        selesaikanLoginSukses(akunAktifBaru, emailAktifBaru, ingatSaya);
-    } catch (err) {
-        tampilkanPesanAuth('Gagal memverifikasi OTP: ' + (err && err.message ? err.message : 'Periksa koneksi internet.'), 'error');
-    } finally {
-        btn.disabled = false;
-        btn.innerText = 'Verifikasi & Aktifkan Akun';
-    }
-}
-
-async function prosesKirimUlangOtp() {
-    if (!dataOtpMenunggu || !dataOtpMenunggu.email) return;
-    const btn = document.getElementById('btnKirimUlangOtp');
-    if (btn) btn.disabled = true;
-    tampilkanPesanAuth('Mengirim ulang kode OTP ke email...', 'info');
-
-    try {
-        const res = await kirimUlangKodeOtp(dataOtpMenunggu.email);
-        if (!res || res.status !== 'success') {
-            tampilkanPesanAuth((res && res.message) || 'Gagal mengirim ulang kode OTP.', 'error');
-            return;
-        }
-        tampilkanPesanAuth(res.message || 'Kode OTP baru telah dikirim.', 'success');
-    } catch (err) {
-        tampilkanPesanAuth('Gagal mengirim ulang OTP: ' + (err && err.message ? err.message : 'Periksa koneksi internet.'), 'error');
-    } finally {
-        if (btn) btn.disabled = false;
+        btn.innerText = 'Daftar & Aktifkan Akun';
     }
 }
 
