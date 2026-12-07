@@ -18,10 +18,22 @@ function muatSesiLoginDariStorage() {
     try {
         const raw = localStorage.getItem('sesi_login_piutang') || sessionStorage.getItem('sesi_login_piutang');
         const parsed = raw ? JSON.parse(raw) : null;
-        if (parsed && parsed.akun && parsed.email) {
-            return parsed;
+        if (parsed && parsed.akun) {
+            return {
+                akun: String(parsed.akun).trim(),
+                loginPada: parsed.loginPada || new Date().toISOString()
+            };
         }
     } catch (e) {}
+
+    const akunLokal = localStorage.getItem(AKUN_STORAGE_KEY);
+    if (akunLokal && String(akunLokal).trim()) {
+        return {
+            akun: String(akunLokal).trim(),
+            loginPada: new Date().toISOString()
+        };
+    }
+
     return null;
 }
 
@@ -29,9 +41,16 @@ function simpanSesiLoginKeStorage(sesi, ingatSaya = true) {
     try {
         localStorage.removeItem('sesi_login_piutang');
         sessionStorage.removeItem('sesi_login_piutang');
-        if (sesi && sesi.akun && sesi.email) {
+        if (sesi && sesi.akun) {
+            const dataSesi = {
+                akun: String(sesi.akun).trim(),
+                loginPada: sesi.loginPada || new Date().toISOString()
+            };
             const targetStorage = ingatSaya ? localStorage : sessionStorage;
-            targetStorage.setItem('sesi_login_piutang', JSON.stringify(sesi));
+            targetStorage.setItem('sesi_login_piutang', JSON.stringify(dataSesi));
+            if (ingatSaya) {
+                localStorage.setItem(AKUN_STORAGE_KEY, dataSesi.akun);
+            }
         }
     } catch (e) {}
 }
