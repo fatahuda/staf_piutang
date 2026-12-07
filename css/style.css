@@ -396,3 +396,160 @@ th, td { vertical-align: middle; }
         font-size: 16px !important;
     }
 }
+
+/* =========================================================
+   SCROLL TERPISAH KOLOM KIRI & KOLOM KANAN (DESKTOP >= 1024px)
+   ========================================================= */
+@media (min-width: 1024px) {
+  html.desktop-split-scroll,
+  html.desktop-split-scroll body {
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+  }
+
+  .split-page-shell {
+    height: 100vh;
+    max-height: 100vh;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+    overflow: hidden;
+  }
+
+  .split-grid-height {
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  .split-left-pane,
+  .split-right-pane {
+    height: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding-right: 0.375rem;
+    padding-bottom: 3rem;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  .split-left-pane::-webkit-scrollbar,
+  .split-right-pane::-webkit-scrollbar {
+    width: 7px;
+  }
+
+  .split-left-pane::-webkit-scrollbar-track,
+  .split-right-pane::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .split-left-pane::-webkit-scrollbar-thumb,
+  .split-right-pane::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 9999px;
+  }
+
+  .split-left-pane::-webkit-scrollbar-thumb:hover,
+  .split-right-pane::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  html.desktop-split-scroll,
+  html.desktop-split-scroll body {
+    height: auto;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  .split-page-shell,
+  .split-grid-height,
+  .split-left-pane,
+  .split-right-pane {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+}
+/* =========================================================
+   SCROLL TERPISAH KOLOM KIRI & KOLOM KANAN (DESKTOP >= 1024px)
+   ========================================================= */
+@media (min-width: 1024px) {
+  html.desktop-split-scroll,
+  html.desktop-split-scroll body {
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+  }
+
+  .split-page-shell {
+    height: 100vh;
+    max-height: 100vh;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+    overflow: hidden;
+  }
+
+  .split-grid-height {
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  .split-left-pane,
+  .split-right-pane {
+    height: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding-right: 0.375rem;
+    padding-bottom: 3rem;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  .split-left-pane::-webkit-scrollbar,
+  .split-right-pane::-webkit-scrollbar {
+    width: 7px;
+  }
+
+  .split-left-pane::-webkit-scrollbar-track,
+  .split-right-pane::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .split-left-pane::-webkit-scrollbar-thumb,
+  .split-right-pane::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 9999px;
+  }
+
+  .split-left-pane::-webkit-scrollbar-thumb:hover,
+  .split-right-pane::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  html.desktop-split-scroll,
+  html.desktop-split-scroll body {
+    height: auto;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  .split-page-shell,
+  .split-grid-height,
+  .split-left-pane,
+  .split-right-pane {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+}
