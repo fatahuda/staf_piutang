@@ -182,6 +182,7 @@ async function logoutAkun() {
 
     sesiLoginAktif = null;
     simpanSesiLoginKeStorage(null);
+    localStorage.removeItem(AKUN_STORAGE_KEY);
     itemTerpilihSet.clear();
     perbaruiVisibilitasGerbangAuth();
     gantiModeAuth('masuk');
@@ -563,12 +564,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     perbaruiVisibilitasGerbangAuth();
-    if (akunMemilikiPin(akunAktif) && !ambilPinSesi(akunAktif)) {
-        muatDataDariServer();
-        mintaVerifikasiPinJikaPerlu(akunAktif, () => renderApp());
-    } else {
-        muatDataDariServer();
-    }
+    muatDataDariServer();
+
     if (navigator.onLine && antreanGagalSimpan.length > 0) {
         setTimeout(() => cobaSimpanUlangSemua({ otomatis: true }), 800);
     }
