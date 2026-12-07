@@ -126,6 +126,38 @@ async function kirimPayloadMentah(payload) {
     return await resp.json();
 }
 
+async function daftarAkunDenganOtp(namaAkun, email, sandi) {
+    return await kirimPayloadMentah({
+        action: 'daftarAkunOtp',
+        akun: String(namaAkun || '').trim(),
+        email: String(email || '').trim().toLowerCase(),
+        sandi: String(sandi || '')
+    });
+}
+
+async function verifikasiKodeOtpAkun(email, kodeOtp) {
+    return await kirimPayloadMentah({
+        action: 'verifikasiOtpAkun',
+        email: String(email || '').trim().toLowerCase(),
+        otp: String(kodeOtp || '').trim()
+    });
+}
+
+async function kirimUlangKodeOtp(email) {
+    return await kirimPayloadMentah({
+        action: 'kirimUlangOtp',
+        email: String(email || '').trim().toLowerCase()
+    });
+}
+
+async function masukAkunPengguna(identifier, sandi) {
+    return await kirimPayloadMentah({
+        action: 'loginAkun',
+        identifier: String(identifier || '').trim(),
+        sandi: String(sandi || '')
+    });
+}
+
 async function cobaSimpanUlangItem(idx, opsi = {}) {
     const item = antreanGagalSimpan[idx];
     if (!item) return false;
