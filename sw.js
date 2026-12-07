@@ -1,4 +1,4 @@
-const CACHE_NAME = 'staf-piutang-v2.0';
+const CACHE_NAME = 'staf-piutang-v2.1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
