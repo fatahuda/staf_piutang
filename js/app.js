@@ -1,3 +1,27 @@
+function setelTipeSandi(inputId, btnId, terlihat = false) {
+    const input = document.getElementById(inputId);
+    const btn = document.getElementById(btnId);
+    if (input) {
+        input.type = terlihat ? 'text' : 'password';
+    }
+    if (btn) {
+        btn.innerText = terlihat ? '🙈' : '👁️';
+        btn.title = terlihat ? 'Sembunyikan kata sandi' : 'Lihat kata sandi';
+    }
+}
+
+function toggleVisibilitasSandi(inputId, btnId) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    setelTipeSandi(inputId, btnId, input.type === 'password');
+}
+
+function resetTampilanSandiAuth() {
+    setelTipeSandi('loginSandi', 'btnToggleLoginSandi', false);
+    setelTipeSandi('daftarSandi', 'btnToggleDaftarSandi', false);
+    setelTipeSandi('daftarKonfirmasiSandi', 'btnToggleKonfirmasiSandi', false);
+}
+
 function tampilkanPesanAuth(pesan, tipe = 'info') {
     const el = document.getElementById('pesanStatusAuth');
     if (!el) return;
@@ -41,6 +65,8 @@ function gantiModeAuth(mode = 'masuk', opsi = {}) {
     const tabMasuk = document.getElementById('tabBtnMasuk');
     const tabDaftar = document.getElementById('tabBtnDaftar');
 
+    resetTampilanSandiAuth();
+
     if (!opsi.keepMessage) {
         tampilkanPesanAuth('');
     }
@@ -83,6 +109,7 @@ function selesaikanLoginSukses(akun, email, ingatSaya = true) {
     const namaBersih = String(akun || '').trim() || DEFAULT_AKUN;
     const emailBersih = String(email || '').trim().toLowerCase();
 
+    resetTampilanSandiAuth();
     sesiLoginAktif = {
         akun: namaBersih,
         email: emailBersih,
