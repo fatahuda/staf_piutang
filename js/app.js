@@ -1,3 +1,258 @@
+function tampilkanPesanAuth(pesan, tipe = 'info') {
+    const el = document.getElementById('pesanStatusAuth');
+    if (!el) return;
+    if (!pesan) {
+        el.className = 'hidden text-xs px-3.5 py-2.5 rounded-xl border leading-relaxed';
+        el.innerText = '';
+        return;
+    }
+
+    const gaya = tipe === 'error'
+        ? 'bg-rose-50 text-rose-700 border-rose-200 font-medium'
+        : (tipe === 'success'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 font-medium'
+            : 'bg-blue-50 text-blue-800 border-blue-200');
+
+    el.className = `text-xs px-3.5 py-2.5 rounded-xl border leading-relaxed ${gaya}`;
+    el.innerText = pesan;
+}
+
+function perbaruiVisibilitasGerbangAuth() {
+    const gerbang = document.getElementById('gerbangAutentikasi');
+    const shellUtama = document.getElementById('shellAplikasiUtama');
+    const sudahLogin = Boolean(sesiLoginAktif && sesiLoginAktif.akun);
+
+    if (sudahLogin) {
+        if (gerbang) gerbang.classList.add('hidden');
+        if (shellUtama) shellUtama.classList.remove('hidden');
+        document.documentElement.classList.toggle('desktop-split-scroll', window.innerWidth >= 1024);
+    } else {
+        document.documentElement.classList.remove('desktop-split-scroll');
+        if (shellUtama) shellUtama.classList.add('hidden');
+        if (gerbang) gerbang.classList.remove('hidden');
+    }
+}
+
+function gantiModeAuth(mode = 'masuk', opsi = {}) {
+    const formLogin = document.getElementById('formLoginAkun');
+    const formDaftar = document.getElementById('formDaftarAkun');
+    const formOtp = document.getElementById('formVerifikasiOtp');
+    const tabContainer = document.getElementById('tabAuthContainer');
+    const tabMasuk = document.getElementById('tabBtnMasuk');
+    const tabDaftar = document.getElementById('tabBtnDaftar');
+
+    if (!opsi.keepMessage) {
+        tampilkanPesanAuth('');
+    }
+
+    formLogin.classList.add('hidden');
+    formDaftar.classList.add('hidden');
+    formOtp.classList.add('hidden');
+
+    if (mode === 'otp') {
+        tabContainer.classList.add('hidden');
+        formOtp.classList.remove('hidden');
+        document.getElementById('infoOtpAkun').innerText = (dataOtpMenunggu && dataOtpMenunggu.akun) || '-';
+        document.getElementById('infoOtpEmail').innerText = (dataOtpMenunggu && dataOtpMenunggu.email) || '-';
+        const inputOtp = document.getElementById('inputKodeOtp');
+        if (inputOtp) {
+            inputOtp.value = '';
+            setTimeout(() => inputOtp.focus(), 50);
+        }
+        return;
+    }
+
+    tabContainer.classList.remove('hidden');
+    if (mode === 'daftar') {
+        formDaftar.classList.remove('hidden');
+        tabDaftar.className = 'py-2 px-3 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-slate-900 shadow-2xs';
+        tabMasuk.className = 'py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+    } else {
+        formLogin.classList.remove('hidden');
+        tabMasuk.className = 'py-2 px-3 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-slate-900 shadow-2xs';
+        tabDaftar.className = 'py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+    }
+}
+
+function kembaliDariOtpKeDaftar() {
+    dataOtpMenunggu = null;
+    gantiModeAuth('daftar');
+}
+
+function selesaikanLoginSukses(akun, email, ingatSaya = true) {
+    const namaBersih = String(akun || '').trim() || DEFAULT_AKUN;
+    const emailBersih = String(email || '').trim().toLowerCase();
+
+    sesiLoginAktif = {
+        akun: namaBersih,
+        email: emailBersih,
+        loginPada: new Date().toISOString()
+    };
+    simpanSesiLoginKeStorage(sesiLoginAktif, ingatSaya);
+
+    akunAktif = namaBersih;
+    localStorage.setItem(AKUN_STORAGE_KEY, akunAktif);
+    simpanDaftarAkunKeLocalStorage(ambilDaftarAkunTersimpan());
+
+    dataOtpMenunggu = null;
+    statusFilter = 'Semua';
+    itemTerpilihSet.clear();
+
+    perbaruiVisibilitasGerbangAuth();
+    renderApp();
+    muatDataDariServer();
+}
+
+async function prosesLoginAkun(event) {
+    event.preventDefault();
+    const identifier = document.getElementById('loginIdentifier').value.trim();
+    const sandi = document.getElementById('loginSandi').value;
+    const ingatSaya = Boolean(document.getElementById('loginIngatSaya').checked);
+    const btn = document.getElementById('btnSubmitLogin');
+
+    btn.disabled = true;
+    btn.innerText = 'Memeriksa akun...';
+    tampilkanPesanAuth('');
+
+    try {
+        const res = await masukAkunPengguna(identifier, sandi);
+        if (!res || res.status !== 'success') {
+            if (res && res.needOtp && res.email) {
+                dataOtpMenunggu = {
+                    akun: res.akun || identifier,
+                    email: res.email,
+                    ingatSaya: ingatSaya
+                };
+                gantiModeAuth('otp', { keepMessage: true });
+                tampilkanPesanAuth(res.message || 'Akun belum diverifikasi OTP.', 'info');
+                return;
+            }
+            tampilkanPesanAuth((res && res.message) || 'Gagal masuk ke akun.', 'error');
+            return;
+        }
+
+        selesaikanLoginSukses(res.akun, res.email, ingatSaya);
+    } catch (err) {
+        tampilkanPesanAuth('Gagal terhubung ke server: ' + (err && err.message ? err.message : 'Periksa koneksi internet.'), 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerText = 'Masuk ke Buku Piutang';
+    }
+}
+
+async function prosesDaftarAkunBaru(event) {
+    event.preventDefault();
+    const namaAkun = document.getElementById('daftarNamaAkun').value.trim();
+    const email = document.getElementById('daftarEmail').value.trim().toLowerCase();
+    const sandi = document.getElementById('daftarSandi').value;
+    const konfirmasi = document.getElementById('daftarKonfirmasiSandi').value;
+    const btn = document.getElementById('btnSubmitDaftar');
+
+    if (sandi !== konfirmasi) {
+        tampilkanPesanAuth('Konfirmasi kata sandi tidak cocok.', 'error');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerText = 'Mengirim kode OTP...';
+    tampilkanPesanAuth('');
+
+    try {
+        const res = await daftarAkunDenganOtp(namaAkun, email, sandi);
+        if (!res || res.status !== 'success') {
+            tampilkanPesanAuth((res && res.message) || 'Gagal mendaftarkan akun baru.', 'error');
+            return;
+        }
+
+        dataOtpMenunggu = {
+            akun: res.akun || namaAkun,
+            email: res.email || email,
+            ingatSaya: true
+        };
+        gantiModeAuth('otp', { keepMessage: true });
+        tampilkanPesanAuth(res.message || `Kode OTP 6 digit telah dikirim ke ${email}.`, 'success');
+    } catch (err) {
+        tampilkanPesanAuth('Gagal mengirim OTP: ' + (err && err.message ? err.message : 'Periksa koneksi internet.'), 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerText = 'Kirim Kode OTP Verifikasi';
+    }
+}
+
+async function prosesVerifikasiOtp(event) {
+    event.preventDefault();
+    if (!dataOtpMenunggu || !dataOtpMenunggu.email) {
+        tampilkanPesanAuth('Sesi pendaftaran tidak ditemukan. Silakan isi form daftar ulang.', 'error');
+        gantiModeAuth('daftar', { keepMessage: true });
+        return;
+    }
+
+    const kodeOtp = document.getElementById('inputKodeOtp').value.trim();
+    const btn = document.getElementById('btnSubmitOtp');
+
+    btn.disabled = true;
+    btn.innerText = 'Memverifikasi OTP...';
+    tampilkanPesanAuth('');
+
+    try {
+        const res = await verifikasiKodeOtpAkun(dataOtpMenunggu.email, kodeOtp);
+        if (!res || res.status !== 'success') {
+            tampilkanPesanAuth((res && res.message) || 'Kode OTP tidak valid.', 'error');
+            return;
+        }
+
+        const akunAktifBaru = res.akun || dataOtpMenunggu.akun;
+        const emailAktifBaru = res.email || dataOtpMenunggu.email;
+        const ingatSaya = dataOtpMenunggu.ingatSaya !== false;
+        selesaikanLoginSukses(akunAktifBaru, emailAktifBaru, ingatSaya);
+    } catch (err) {
+        tampilkanPesanAuth('Gagal memverifikasi OTP: ' + (err && err.message ? err.message : 'Periksa koneksi internet.'), 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerText = 'Verifikasi & Aktifkan Akun';
+    }
+}
+
+async function prosesKirimUlangOtp() {
+    if (!dataOtpMenunggu || !dataOtpMenunggu.email) return;
+    const btn = document.getElementById('btnKirimUlangOtp');
+    if (btn) btn.disabled = true;
+    tampilkanPesanAuth('Mengirim ulang kode OTP ke email...', 'info');
+
+    try {
+        const res = await kirimUlangKodeOtp(dataOtpMenunggu.email);
+        if (!res || res.status !== 'success') {
+            tampilkanPesanAuth((res && res.message) || 'Gagal mengirim ulang kode OTP.', 'error');
+            return;
+        }
+        tampilkanPesanAuth(res.message || 'Kode OTP baru telah dikirim.', 'success');
+    } catch (err) {
+        tampilkanPesanAuth('Gagal mengirim ulang OTP: ' + (err && err.message ? err.message : 'Periksa koneksi internet.'), 'error');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function logoutAkun() {
+    document.getElementById('menuAksiAkun').classList.add('hidden');
+    const yakin = await tampilkanConfirm(
+        `Keluar dari sesi akun "${akunAktif}"?`,
+        {
+            judul: 'Keluar dari Sesi',
+            ikon: '🚪',
+            teksOk: 'Ya, Keluar',
+            bahaya: false
+        }
+    );
+    if (!yakin) return;
+
+    sesiLoginAktif = null;
+    simpanSesiLoginKeStorage(null);
+    itemTerpilihSet.clear();
+    perbaruiVisibilitasGerbangAuth();
+    gantiModeAuth('masuk');
+}
+
 function setFilter(filter) { statusFilter = filter; renderApp(); }
 
 function aturPencarianTabel(nilai) {
@@ -39,8 +294,9 @@ function toggleSubMenuAkun(e) { e.stopPropagation(); document.getElementById('su
 
 function ambilDaftarAkunTersimpan() {
     let saved = localStorage.getItem('daftar_akun_piutang_online');
-    let daftarAkunSet = new Set([DEFAULT_AKUN]);
-    if (saved) { try { JSON.parse(saved).forEach(a => daftarAkunSet.add(a)); } catch(e) {} }
+    let daftarAkunSet = new Set();
+    if (sesiLoginAktif && sesiLoginAktif.akun) daftarAkunSet.add(sesiLoginAktif.akun);
+    if (saved) { try { JSON.parse(saved).forEach(a => { if (a) daftarAkunSet.add(a); }); } catch(e) {} }
     seluruhTransaksi.forEach(item => { if (item.Akun) daftarAkunSet.add(item.Akun); });
     Object.keys(statusPinAkun || {}).forEach(a => { if (a) daftarAkunSet.add(a); });
     return Array.from(daftarAkunSet);
@@ -243,6 +499,12 @@ function buatMarkupKartuTransaksi(item, isDesktop) {
 }
 
 function renderApp() {
+    if (!sesiLoginAktif || !sesiLoginAktif.akun) {
+        perbaruiVisibilitasGerbangAuth();
+        return;
+    }
+
+    perbaruiVisibilitasGerbangAuth();
     document.getElementById('judulAkunAktif').innerText = akunAktif;
     document.getElementById('labelAkunDiMenu').innerText = akunAktif;
     perbaruiBadgePinAkun();
@@ -359,6 +621,14 @@ window.addEventListener('online', () => {
 
 document.addEventListener("DOMContentLoaded", () => {
     perbaruiIndikatorGagalSimpan();
+
+    if (!sesiLoginAktif || !sesiLoginAktif.akun) {
+        perbaruiVisibilitasGerbangAuth();
+        gantiModeAuth('masuk');
+        return;
+    }
+
+    perbaruiVisibilitasGerbangAuth();
     if (akunMemilikiPin(akunAktif) && !ambilPinSesi(akunAktif)) {
         muatDataDariServer();
         mintaVerifikasiPinJikaPerlu(akunAktif, () => renderApp());
