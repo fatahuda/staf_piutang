@@ -14,11 +14,36 @@ function simpanAntreanGagalKeStorage() {
     } catch (e) {}
 }
 
+function muatSesiLoginDariStorage() {
+    try {
+        const raw = localStorage.getItem('sesi_login_piutang') || sessionStorage.getItem('sesi_login_piutang');
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && parsed.akun && parsed.email) {
+            return parsed;
+        }
+    } catch (e) {}
+    return null;
+}
+
+function simpanSesiLoginKeStorage(sesi, ingatSaya = true) {
+    try {
+        localStorage.removeItem('sesi_login_piutang');
+        sessionStorage.removeItem('sesi_login_piutang');
+        if (sesi && sesi.akun && sesi.email) {
+            const targetStorage = ingatSaya ? localStorage : sessionStorage;
+            targetStorage.setItem('sesi_login_piutang', JSON.stringify(sesi));
+        }
+    } catch (e) {}
+}
+
 let seluruhTransaksi = [];
 let riwayatCicilanServer = {};
 let sudahSinkronServer = false;
 let statusPinAkun = {};
-let akunAktif = localStorage.getItem(AKUN_STORAGE_KEY) || DEFAULT_AKUN;
+let sesiLoginAktif = muatSesiLoginDariStorage();
+let akunAktif = (sesiLoginAktif && sesiLoginAktif.akun)
+    ? sesiLoginAktif.akun
+    : (localStorage.getItem(AKUN_STORAGE_KEY) || DEFAULT_AKUN);
 let statusFilter = 'Semua';
 let kataKunciTabel = '';
 let kataKunciDirektori = '';
@@ -33,6 +58,7 @@ let resolverDialogKustom = null;
 let antreanGagalSimpan = muatAntreanGagalDariStorage();
 let sedangRetryAntrean = false;
 let daftarSumberAlihAktif = [];
+let dataOtpMenunggu = null;
 
 function ambilSnapshotState() {
     const riwayatSnapshot = {};
