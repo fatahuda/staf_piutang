@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="desktop-split-scroll">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -19,11 +19,11 @@
     <datalist id="daftarNamaPihak"></datalist>
 
     <!-- Container Utama (2 Kolom di Desktop ala Staf Bendahara) -->
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-28">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+    <div class="split-page-shell max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-28">
+        <div class="split-grid-height grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
 
             <!-- KOLOM KIRI: IDENTITAS AKUN, RINGKASAN, TOMBOL AKSI & PRATINJAU WA -->
-            <aside class="lg:col-span-5 xl:col-span-4 min-w-0 space-y-4">
+            <aside class="split-left-pane lg:col-span-5 xl:col-span-4 min-w-0 space-y-4">
 
                 <!-- Kartu Header & Identitas Akun -->
                 <header class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 flex items-start justify-between gap-3">
@@ -158,7 +158,7 @@
             </aside>
 
             <!-- KOLOM KANAN: FORM INPUT AKTIF & RIWAYAT TRANSAKSI -->
-            <main class="lg:col-span-7 xl:col-span-8 min-w-0 space-y-4">
+            <main class="split-right-pane lg:col-span-7 xl:col-span-8 min-w-0 space-y-4">
 
                 <!-- FORM: PIUTANG -->
                 <div id="containerFormPiutang" class="hidden p-4 sm:p-6 shadow-md transition-all bg-rose-50 border-2 border-rose-600 rounded-2xl">
@@ -540,5 +540,18 @@
     <script src="./js/direktori.js"></script>
     <script src="./js/transaksi.js"></script>
     <script src="./js/app.js"></script>
+    <script>
+      (function () {
+        function syncSplitScrollClass() {
+          if (window.innerWidth >= 1024) {
+            document.documentElement.classList.add("desktop-split-scroll");
+          } else {
+            document.documentElement.classList.remove("desktop-split-scroll");
+          }
+        }
+        syncSplitScrollClass();
+        window.addEventListener("resize", syncSplitScrollClass, { passive: true });
+      })();
+    </script>
 </body>
 </html>
