@@ -1,15 +1,13 @@
 function bukaFormPiutang(jenis) {
-    mintaVerifikasiPinJikaPerlu(akunAktif, () => {
-        tutupForm();
-        perbaruiAutocompleteNamaPihak();
-        const hariIni = new Date().toISOString().split('T')[0];
-        const el = document.getElementById(jenis === 'Piutang' ? 'containerFormPiutang' : 'containerFormHutang');
-        el.classList.remove('hidden');
-        if (!document.getElementById(jenis === 'Piutang' ? 'tanggalPiutang' : 'tanggalHutang').value) {
-            document.getElementById(jenis === 'Piutang' ? 'tanggalPiutang' : 'tanggalHutang').value = hariIni;
-        }
-        el.scrollIntoView({ behavior: 'smooth' });
-    });
+    tutupForm();
+    perbaruiAutocompleteNamaPihak();
+    const hariIni = new Date().toISOString().split('T')[0];
+    const el = document.getElementById(jenis === 'Piutang' ? 'containerFormPiutang' : 'containerFormHutang');
+    el.classList.remove('hidden');
+    if (!document.getElementById(jenis === 'Piutang' ? 'tanggalPiutang' : 'tanggalHutang').value) {
+        document.getElementById(jenis === 'Piutang' ? 'tanggalPiutang' : 'tanggalHutang').value = hariIni;
+    }
+    el.scrollIntoView({ behavior: 'smooth' });
 }
 
 function tutupForm() {
@@ -104,59 +102,56 @@ async function terapkanPerubahanRiwayatCicilan(idTrx, riwayatBaru) {
     if (!target) return;
 
     const akunTarget = target.Akun || akunAktif;
-    mintaVerifikasiPinJikaPerlu(akunTarget, async (pin) => {
-        const snap = ambilSnapshotState();
-        const { jumlahAwal } = hitungRingkasanTransaksi(target);
-        const totalCicilBaru = riwayatBaru.reduce((sum, r) => sum + (Number(r.nominal) || 0), 0);
-        const dasarAwal = jumlahAwal > 0 ? jumlahAwal : Math.max(Number(target.Jumlah) || 0, totalCicilBaru);
-        const sisaBaru = Math.max(0, dasarAwal - totalCicilBaru);
-        const kategoriAsli = String(target.Kategori || '').replace(' Lunas', '');
-        const kategoriBaru = sisaBaru === 0 ? `${kategoriAsli} Lunas` : kategoriAsli;
+    const snap = ambilSnapshotState();
+    const { jumlahAwal } = hitungRingkasanTransaksi(target);
+    const totalCicilBaru = riwayatBaru.reduce((sum, r) => sum + (Number(r.nominal) || 0), 0);
+    const dasarAwal = jumlahAwal > 0 ? jumlahAwal : Math.max(Number(target.Jumlah) || 0, totalCicilBaru);
+    const sisaBaru = Math.max(0, dasarAwal - totalCicilBaru);
+    const kategoriAsli = String(target.Kategori || '').replace(' Lunas', '');
+    const kategoriBaru = sisaBaru === 0 ? `${kategoriAsli} Lunas` : kategoriAsli;
 
-        const riwayatTerhitung = riwayatBaru.map((r, idx) => {
-            const kumulatifSampaiSini = riwayatBaru
-                .slice(0, idx + 1)
-                .reduce((s, itemR) => s + (Number(itemR.nominal) || 0), 0);
-            return {
-                tanggal: r.tanggal || new Date().toISOString().split('T')[0],
-                nominal: Math.max(0, Number(r.nominal) || 0),
-                sisa: Math.max(0, dasarAwal - kumulatifSampaiSini)
-            };
-        });
-
-        target.JumlahAwal = dasarAwal;
-        target.Jumlah = sisaBaru;
-        target.Kategori = kategoriBaru;
-        if (sisaBaru > 0) {
-            target.TanggalPelunasan = '';
-        }
-
-        const key = 'riwayat_cicil_' + idTrx;
-        if (riwayatTerhitung.length > 0) {
-            localStorage.setItem(key, JSON.stringify(riwayatTerhitung));
-            riwayatCicilanServer[String(idTrx)] = riwayatTerhitung;
-        } else {
-            localStorage.removeItem(key);
-            delete riwayatCicilanServer[String(idTrx)];
-        }
-
-        renderApp();
-        if (String(idTrxDetailAktif) === String(idTrx)) {
-            renderIsiModalDetail(target);
-        }
-
-        await kirimPostMutasi({
-            action: 'editCicilan',
-            id: String(idTrx),
-            riwayatCicilan: riwayatTerhitung,
-            totalCicilan: totalCicilBaru,
-            sisaJumlah: sisaBaru,
-            jumlahAwal: dasarAwal,
-            kategoriBaru: kategoriBaru,
-            akun: akunTarget,
-            pin: pin
-        }, snap, 'Gagal menyimpan perubahan cicilan ke server.');
+    const riwayatTerhitung = riwayatBaru.map((r, idx) => {
+        const kumulatifSampaiSini = riwayatBaru
+            .slice(0, idx + 1)
+            .reduce((s, itemR) => s + (Number(itemR.nominal) || 0), 0);
+        return {
+            tanggal: r.tanggal || new Date().toISOString().split('T')[0],
+            nominal: Math.max(0, Number(r.nominal) || 0),
+            sisa: Math.max(0, dasarAwal - kumulatifSampaiSini)
+        };
     });
+
+    target.JumlahAwal = dasarAwal;
+    target.Jumlah = sisaBaru;
+    target.Kategori = kategoriBaru;
+    if (sisaBaru > 0) {
+        target.TanggalPelunasan = '';
+    }
+
+    const key = 'riwayat_cicil_' + idTrx;
+    if (riwayatTerhitung.length > 0) {
+        localStorage.setItem(key, JSON.stringify(riwayatTerhitung));
+        riwayatCicilanServer[String(idTrx)] = riwayatTerhitung;
+    } else {
+        localStorage.removeItem(key);
+        delete riwayatCicilanServer[String(idTrx)];
+    }
+
+    renderApp();
+    if (String(idTrxDetailAktif) === String(idTrx)) {
+        renderIsiModalDetail(target);
+    }
+
+    await kirimPostMutasi({
+        action: 'editCicilan',
+        id: String(idTrx),
+        riwayatCicilan: riwayatTerhitung,
+        totalCicilan: totalCicilBaru,
+        sisaJumlah: sisaBaru,
+        jumlahAwal: dasarAwal,
+        kategoriBaru: kategoriBaru,
+        akun: akunTarget
+    }, snap, 'Gagal menyimpan perubahan cicilan ke server.');
 }
 
 async function editCicilanItem(idTrx, idx) {
@@ -250,38 +245,35 @@ async function simpanEditSemuaDetail(idTrx) {
     }
 
     const akunTarget = target.Akun || akunAktif;
-    mintaVerifikasiPinJikaPerlu(akunTarget, async (pin) => {
-        const snap = ambilSnapshotState();
-        const { totalCicil } = hitungRingkasanTransaksi(target);
-        let kategoriBaru = target.Kategori;
-        if (jml === 0 && !String(kategoriBaru).includes('Lunas')) {
-            kategoriBaru = String(kategoriBaru).includes('Piutang') ? 'Piutang Lunas' : 'Hutang Lunas';
-        }
-        const jumlahAwalBaru = totalCicil === 0 ? jml : Math.max(Number(target.JumlahAwal || 0), jml + totalCicil);
+    const snap = ambilSnapshotState();
+    const { totalCicil } = hitungRingkasanTransaksi(target);
+    let kategoriBaru = target.Kategori;
+    if (jml === 0 && !String(kategoriBaru).includes('Lunas')) {
+        kategoriBaru = String(kategoriBaru).includes('Piutang') ? 'Piutang Lunas' : 'Hutang Lunas';
+    }
+    const jumlahAwalBaru = totalCicil === 0 ? jml : Math.max(Number(target.JumlahAwal || 0), jml + totalCicil);
 
-        target.Tanggal = tgl;
-        target.Nama = nama;
-        target.Jumlah = jml;
-        target.JumlahAwal = jumlahAwalBaru;
-        target.Kategori = kategoriBaru;
-        target.Keterangan = ket;
+    target.Tanggal = tgl;
+    target.Nama = nama;
+    target.Jumlah = jml;
+    target.JumlahAwal = jumlahAwalBaru;
+    target.Kategori = kategoriBaru;
+    target.Keterangan = ket;
 
-        renderApp();
-        tutupModalDetailManual();
+    renderApp();
+    tutupModalDetailManual();
 
-        await kirimPostMutasi({
-            action: 'editSemuaDetail',
-            id: String(idTrx),
-            tanggal: tgl,
-            nama: nama,
-            kategori: kategoriBaru,
-            jumlah: jml,
-            jumlahAwal: jumlahAwalBaru,
-            keterangan: ket,
-            akun: akunTarget,
-            pin: pin
-        }, snap, 'Gagal menyimpan perubahan detail transaksi.');
-    });
+    await kirimPostMutasi({
+        action: 'editSemuaDetail',
+        id: String(idTrx),
+        tanggal: tgl,
+        nama: nama,
+        kategori: kategoriBaru,
+        jumlah: jml,
+        jumlahAwal: jumlahAwalBaru,
+        keterangan: ket,
+        akun: akunTarget
+    }, snap, 'Gagal menyimpan perubahan detail transaksi.');
 }
 
 function tutupModalDetailManual() {
@@ -290,67 +282,59 @@ function tutupModalDetailManual() {
 }
 
 function bukaModalPelunasan(idTrx) {
-    mintaVerifikasiPinJikaPerlu(akunAktif, () => {
-        document.getElementById('modalDetail').style.display = 'none';
-        document.getElementById('inputHiddenIdTrx').value = String(idTrx);
-        document.getElementById('tanggalPelunasanInput').value = new Date().toISOString().split('T')[0];
-        document.getElementById('modalPelunasan').style.display = 'flex';
-    });
+    document.getElementById('modalDetail').style.display = 'none';
+    document.getElementById('inputHiddenIdTrx').value = String(idTrx);
+    document.getElementById('tanggalPelunasanInput').value = new Date().toISOString().split('T')[0];
+    document.getElementById('modalPelunasan').style.display = 'flex';
 }
 
 function tutupModalPelunasan() { document.getElementById('modalPelunasan').style.display = 'none'; }
 
-function prosesPelunasan(e) {
+async function prosesPelunasan(e) {
     e.preventDefault();
     let idTrx = document.getElementById('inputHiddenIdTrx').value;
     let tglLunas = document.getElementById('tanggalPelunasanInput').value || new Date().toISOString().split('T')[0];
     tutupModalPelunasan();
 
-    mintaVerifikasiPinJikaPerlu(akunAktif, async (pin) => {
-        const snap = ambilSnapshotState();
-        if (idTrx === 'MASSAL') {
-            let daftarId = Array.from(itemTerpilihSet);
-            daftarId.forEach(id => {
-                let t = seluruhTransaksi.find(tr => String(tr.ID) === String(id));
-                if (t) terapkanPelunasanLokal(t);
-            });
-            itemTerpilihSet.clear();
-            renderApp();
-            await kirimPostMutasi({
-                action: 'editKategoriBatch',
-                ids: daftarId,
-                sisaJumlah: 0,
-                tanggalPelunasan: tglLunas,
-                akun: akunAktif,
-                pin: pin
-            }, snap, 'Gagal melunaskan transaksi terpilih.');
-        } else {
-            let t = seluruhTransaksi.find(tr => String(tr.ID) === String(idTrx));
-            if (!t) return;
-            terapkanPelunasanLokal(t);
-            const katBaru = t.Kategori;
-            renderApp();
-            await kirimPostMutasi({
-                action: 'editKategori',
-                id: String(idTrx),
-                kategoriBaru: katBaru,
-                sisaJumlah: 0,
-                jumlahAwal: t.JumlahAwal,
-                tanggalPelunasan: tglLunas,
-                akun: akunAktif,
-                pin: pin
-            }, snap, 'Gagal menyimpan status pelunasan.');
-        }
-    });
+    const snap = ambilSnapshotState();
+    if (idTrx === 'MASSAL') {
+        let daftarId = Array.from(itemTerpilihSet);
+        daftarId.forEach(id => {
+            let t = seluruhTransaksi.find(tr => String(tr.ID) === String(id));
+            if (t) terapkanPelunasanLokal(t);
+        });
+        itemTerpilihSet.clear();
+        renderApp();
+        await kirimPostMutasi({
+            action: 'editKategoriBatch',
+            ids: daftarId,
+            sisaJumlah: 0,
+            tanggalPelunasan: tglLunas,
+            akun: akunAktif
+        }, snap, 'Gagal melunaskan transaksi terpilih.');
+    } else {
+        let t = seluruhTransaksi.find(tr => String(tr.ID) === String(idTrx));
+        if (!t) return;
+        terapkanPelunasanLokal(t);
+        const katBaru = t.Kategori;
+        renderApp();
+        await kirimPostMutasi({
+            action: 'editKategori',
+            id: String(idTrx),
+            kategoriBaru: katBaru,
+            sisaJumlah: 0,
+            jumlahAwal: t.JumlahAwal,
+            tanggalPelunasan: tglLunas,
+            akun: akunAktif
+        }, snap, 'Gagal menyimpan status pelunasan.');
+    }
 }
 
 function bukaModalPelunasanMassal() {
     if (itemTerpilihSet.size === 0) return;
-    mintaVerifikasiPinJikaPerlu(akunAktif, () => {
-        document.getElementById('inputHiddenIdTrx').value = 'MASSAL';
-        document.getElementById('tanggalPelunasanInput').value = new Date().toISOString().split('T')[0];
-        document.getElementById('modalPelunasan').style.display = 'flex';
-    });
+    document.getElementById('inputHiddenIdTrx').value = 'MASSAL';
+    document.getElementById('tanggalPelunasanInput').value = new Date().toISOString().split('T')[0];
+    document.getElementById('modalPelunasan').style.display = 'flex';
 }
 
 async function bukaModalAlihkanPiutang(daftarIdInput) {
@@ -427,119 +411,112 @@ async function prosesAlihkanPiutang(e) {
 
     if (itemsSnapshot.length === 0) return;
 
-    mintaVerifikasiPinJikaPerlu(akunAktif, async (pin) => {
-        const btn = document.getElementById('btnSubmitAlihkanPiutang');
-        btn.disabled = true;
-        btn.innerText = 'Menyimpan...';
+    const btn = document.getElementById('btnSubmitAlihkanPiutang');
+    btn.disabled = true;
+    btn.innerText = 'Menyimpan...';
 
-        const snap = ambilSnapshotState();
-        const payloadItems = [];
-        const trxBaruDibuat = [];
+    const snap = ambilSnapshotState();
+    const payloadItems = [];
+    const trxBaruDibuat = [];
 
-        itemsSnapshot.forEach((src, idx) => {
-            const targetRow = seluruhTransaksi.find(t => String(t.ID) === src.sourceId);
-            if (targetRow) {
-                const { jumlahAwal } = hitungRingkasanTransaksi(targetRow);
-                targetRow.JumlahAwal = Math.max(jumlahAwal, src.nominalAlih);
-                targetRow.Jumlah = 0;
-                targetRow.Kategori = 'Piutang Lunas';
-                targetRow.TanggalPelunasan = tglAlih;
-                const catatanLunas = `Dibayar lewat ${penerima} (${tglAlih})`;
-                targetRow.Keterangan = src.ketAsal ? `${src.ketAsal} • ${catatanLunas}` : catatanLunas;
-            }
+    itemsSnapshot.forEach((src, idx) => {
+        const targetRow = seluruhTransaksi.find(t => String(t.ID) === src.sourceId);
+        if (targetRow) {
+            const { jumlahAwal } = hitungRingkasanTransaksi(targetRow);
+            targetRow.JumlahAwal = Math.max(jumlahAwal, src.nominalAlih);
+            targetRow.Jumlah = 0;
+            targetRow.Kategori = 'Piutang Lunas';
+            targetRow.TanggalPelunasan = tglAlih;
+            const catatanLunas = `Dibayar lewat ${penerima} (${tglAlih})`;
+            targetRow.Keterangan = src.ketAsal ? `${src.ketAsal} • ${catatanLunas}` : catatanLunas;
+        }
 
-            const newId = `TRX-${Date.now()}-${idx + 1}-${Math.random().toString(36).slice(2, 5)}`;
-            const dasarKet = `Titip bayar dari ${src.namaAsal || 'Pihak Lain'}${src.ketAsal ? ` (${src.ketAsal})` : ''}`;
-            const ketBaru = ketTambahan ? `${dasarKet} • ${ketTambahan}` : dasarKet;
+        const newId = `TRX-${Date.now()}-${idx + 1}-${Math.random().toString(36).slice(2, 5)}`;
+        const dasarKet = `Titip bayar dari ${src.namaAsal || 'Pihak Lain'}${src.ketAsal ? ` (${src.ketAsal})` : ''}`;
+        const ketBaru = ketTambahan ? `${dasarKet} • ${ketTambahan}` : dasarKet;
 
-            const baruObj = {
-                ID: newId,
-                Tanggal: tglAlih,
-                Nama: penerima,
-                Kategori: 'Piutang',
-                Jumlah: src.nominalAlih,
-                JumlahAwal: src.nominalAlih,
-                Keterangan: ketBaru,
-                Akun: akunAktif
-            };
-            seluruhTransaksi.push(baruObj);
-            trxBaruDibuat.push(baruObj);
+        const baruObj = {
+            ID: newId,
+            Tanggal: tglAlih,
+            Nama: penerima,
+            Kategori: 'Piutang',
+            Jumlah: src.nominalAlih,
+            JumlahAwal: src.nominalAlih,
+            Keterangan: ketBaru,
+            Akun: akunAktif
+        };
+        seluruhTransaksi.push(baruObj);
+        trxBaruDibuat.push(baruObj);
 
-            payloadItems.push({
-                sourceId: src.sourceId,
-                newId: newId,
-                nominalAlih: src.nominalAlih,
-                keteranganBaru: ketBaru
-            });
-
-            itemTerpilihSet.delete(src.sourceId);
+        payloadItems.push({
+            sourceId: src.sourceId,
+            newId: newId,
+            nominalAlih: src.nominalAlih,
+            keteranganBaru: ketBaru
         });
 
-        tutupModalAlihkanPiutang();
-        renderApp();
-
-        const hasil = await kirimPostMutasi({
-            action: 'alihkanPiutang',
-            penerimaNama: penerima,
-            tanggal: tglAlih,
-            items: payloadItems,
-            akun: akunAktif,
-            pin: pin
-        }, snap, 'Gagal menyimpan pengalihan piutang ke server.');
-
-        btn.disabled = false;
-        btn.innerText = 'Simpan Pengalihan';
-
-        if (hasil.ok) {
-            const totalDipindah = itemsSnapshot.reduce((s, x) => s + x.nominalAlih, 0);
-            await tampilkanAlert(
-                `${itemsSnapshot.length} piutang sebesar ${formatRupiah(totalDipindah)} berhasil dialihkan ke "${penerima}".`,
-                'Pengalihan Berhasil',
-                '✅'
-            );
-        }
+        itemTerpilihSet.delete(src.sourceId);
     });
+
+    tutupModalAlihkanPiutang();
+    renderApp();
+
+    const hasil = await kirimPostMutasi({
+        action: 'alihkanPiutang',
+        penerimaNama: penerima,
+        tanggal: tglAlih,
+        items: payloadItems,
+        akun: akunAktif
+    }, snap, 'Gagal menyimpan pengalihan piutang ke server.');
+
+    btn.disabled = false;
+    btn.innerText = 'Simpan Pengalihan';
+
+    if (hasil.ok) {
+        const totalDipindah = itemsSnapshot.reduce((s, x) => s + x.nominalAlih, 0);
+        await tampilkanAlert(
+            `${itemsSnapshot.length} piutang sebesar ${formatRupiah(totalDipindah)} berhasil dialihkan ke "${penerima}".`,
+            'Pengalihan Berhasil',
+            '✅'
+        );
+    }
 }
 
 function bukaModalCicil(idTrx) {
-    mintaVerifikasiPinJikaPerlu(akunAktif, () => {
-        document.getElementById('modalDetail').style.display = 'none';
-        document.getElementById('judulModalCicil').innerText = '💸 Form Cicil Pembayaran';
-        document.getElementById('inputHiddenIdTrxCicil').value = String(idTrx);
-        document.getElementById('inputHiddenNamaPihakCicil').value = '';
-        document.getElementById('jumlahCicilanInput').value = '';
-        document.getElementById('tanggalCicilanInput').value = new Date().toISOString().split('T')[0];
-        let item = seluruhTransaksi.find(t => String(t.ID) === String(idTrx));
-        if (item) document.getElementById('infoSisaTagihan').innerText = `Sisa tagihan saat ini: Rp ${Number(item.Jumlah).toLocaleString('id-ID')}`;
-        document.getElementById('modalCicil').style.display = 'flex';
-        setTimeout(() => document.getElementById('jumlahCicilanInput').focus(), 20);
-    });
+    document.getElementById('modalDetail').style.display = 'none';
+    document.getElementById('judulModalCicil').innerText = '💸 Form Cicil Pembayaran';
+    document.getElementById('inputHiddenIdTrxCicil').value = String(idTrx);
+    document.getElementById('inputHiddenNamaPihakCicil').value = '';
+    document.getElementById('jumlahCicilanInput').value = '';
+    document.getElementById('tanggalCicilanInput').value = new Date().toISOString().split('T')[0];
+    let item = seluruhTransaksi.find(t => String(t.ID) === String(idTrx));
+    if (item) document.getElementById('infoSisaTagihan').innerText = `Sisa tagihan saat ini: Rp ${Number(item.Jumlah).toLocaleString('id-ID')}`;
+    document.getElementById('modalCicil').style.display = 'flex';
+    setTimeout(() => document.getElementById('jumlahCicilanInput').focus(), 20);
 }
 
-function bukaModalCicilGabunganPihak(namaPihak) {
-    mintaVerifikasiPinJikaPerlu(akunAktif, async () => {
-        const aktifPiutang = seluruhTransaksi.filter(t =>
-            (t.Akun || DEFAULT_AKUN) === akunAktif &&
-            String(t.Nama || '').trim().toLowerCase() === String(namaPihak).trim().toLowerCase() &&
-            !String(t.Kategori || '').includes('Lunas') &&
-            String(t.Kategori || '').replace(' Lunas', '') === 'Piutang' &&
-            Number(t.Jumlah) > 0
-        );
-        const totalSisa = aktifPiutang.reduce((sum, t) => sum + (Number(t.Jumlah) || 0), 0);
-        if (totalSisa <= 0) {
-            await tampilkanAlert(`Tidak ada sisa piutang aktif untuk "${namaPihak}".`, 'Cicil Piutang', 'ℹ️');
-            return;
-        }
+async function bukaModalCicilGabunganPihak(namaPihak) {
+    const aktifPiutang = seluruhTransaksi.filter(t =>
+        (t.Akun || DEFAULT_AKUN) === akunAktif &&
+        String(t.Nama || '').trim().toLowerCase() === String(namaPihak).trim().toLowerCase() &&
+        !String(t.Kategori || '').includes('Lunas') &&
+        String(t.Kategori || '').replace(' Lunas', '') === 'Piutang' &&
+        Number(t.Jumlah) > 0
+    );
+    const totalSisa = aktifPiutang.reduce((sum, t) => sum + (Number(t.Jumlah) || 0), 0);
+    if (totalSisa <= 0) {
+        await tampilkanAlert(`Tidak ada sisa piutang aktif untuk "${namaPihak}".`, 'Cicil Piutang', 'ℹ️');
+        return;
+    }
 
-        document.getElementById('judulModalCicil').innerText = `💸 Cicil Total Piutang: ${namaPihak}`;
-        document.getElementById('inputHiddenIdTrxCicil').value = 'GABUNGAN_PIUTANG';
-        document.getElementById('inputHiddenNamaPihakCicil').value = namaPihak;
-        document.getElementById('jumlahCicilanInput').value = '';
-        document.getElementById('tanggalCicilanInput').value = new Date().toISOString().split('T')[0];
-        document.getElementById('infoSisaTagihan').innerText = `Total sisa piutang aktif (${aktifPiutang.length} catatan): ${formatRupiah(totalSisa)}`;
-        document.getElementById('modalCicil').style.display = 'flex';
-        setTimeout(() => document.getElementById('jumlahCicilanInput').focus(), 20);
-    });
+    document.getElementById('judulModalCicil').innerText = `💸 Cicil Total Piutang: ${namaPihak}`;
+    document.getElementById('inputHiddenIdTrxCicil').value = 'GABUNGAN_PIUTANG';
+    document.getElementById('inputHiddenNamaPihakCicil').value = namaPihak;
+    document.getElementById('jumlahCicilanInput').value = '';
+    document.getElementById('tanggalCicilanInput').value = new Date().toISOString().split('T')[0];
+    document.getElementById('infoSisaTagihan').innerText = `Total sisa piutang aktif (${aktifPiutang.length} catatan): ${formatRupiah(totalSisa)}`;
+    document.getElementById('modalCicil').style.display = 'flex';
+    setTimeout(() => document.getElementById('jumlahCicilanInput').focus(), 20);
 }
 
 function tutupModalCicil() { document.getElementById('modalCicil').style.display = 'none'; }
@@ -586,98 +563,92 @@ async function prosesCicilan(e) {
             }
         }
 
-        mintaVerifikasiPinJikaPerlu(akunAktif, async (pin) => {
-            const snap = ambilSnapshotState();
+        const snap = ambilSnapshotState();
 
-            alokasi.forEach(({ trx, potong, sisaBaru }) => {
-                const { jumlahAwal } = hitungRingkasanTransaksi(trx);
-                trx.JumlahAwal = jumlahAwal;
-                trx.Jumlah = sisaBaru;
-                if (sisaBaru === 0) {
-                    trx.Kategori = 'Piutang Lunas';
-                    trx.TanggalPelunasan = tglCicil;
-                }
-
-                const riwayatList = ambilRiwayatCicilanTrx(trx.ID).slice();
-                const entry = { tanggal: tglCicil, nominal: potong, sisa: sisaBaru };
-                riwayatList.push(entry);
-                localStorage.setItem('riwayat_cicil_' + trx.ID, JSON.stringify(riwayatList));
-                if (!riwayatCicilanServer[String(trx.ID)]) riwayatCicilanServer[String(trx.ID)] = [];
-                riwayatCicilanServer[String(trx.ID)].push(entry);
-            });
-
-            tutupModalCicil();
-            renderApp();
-            const modalDir = document.getElementById('modalDirektori');
-            if (modalDir && modalDir.style.display !== 'none') {
-                bukaDetailPihak(namaPihakGabungan);
+        alokasi.forEach(({ trx, potong, sisaBaru }) => {
+            const { jumlahAwal } = hitungRingkasanTransaksi(trx);
+            trx.JumlahAwal = jumlahAwal;
+            trx.Jumlah = sisaBaru;
+            if (sisaBaru === 0) {
+                trx.Kategori = 'Piutang Lunas';
+                trx.TanggalPelunasan = tglCicil;
             }
 
-            let semuaOk = true;
-            for (let idx = 0; idx < alokasi.length; idx++) {
-                const { trx, potong, sisaBaru } = alokasi[idx];
-                const res = await kirimPostMutasi({
-                    action: 'cicil',
-                    id: String(trx.ID),
-                    nominalCicilan: potong,
-                    sisaJumlah: sisaBaru,
-                    tanggal: tglCicil,
-                    akun: trx.Akun || akunAktif,
-                    pin: pin
-                }, snap, 'Gagal menyimpan cicilan gabungan ke server.', { skipReload: true, silentError: true });
-                if (!res.ok) semuaOk = false;
-            }
-
-            await muatDataDariServer(true);
-            if (!semuaOk) {
-                await tampilkanAlert(
-                    'Sebagian atau seluruh cicilan masuk ke antrean simpan ulang. Cek badge Gagal Simpan bila perlu.',
-                    'Status Sinkronisasi Cicilan',
-                    '⚠️'
-                );
-            }
+            const riwayatList = ambilRiwayatCicilanTrx(trx.ID).slice();
+            const entry = { tanggal: tglCicil, nominal: potong, sisa: sisaBaru };
+            riwayatList.push(entry);
+            localStorage.setItem('riwayat_cicil_' + trx.ID, JSON.stringify(riwayatList));
+            if (!riwayatCicilanServer[String(trx.ID)]) riwayatCicilanServer[String(trx.ID)] = [];
+            riwayatCicilanServer[String(trx.ID)].push(entry);
         });
+
+        tutupModalCicil();
+        renderApp();
+        const modalDir = document.getElementById('modalDirektori');
+        if (modalDir && modalDir.style.display !== 'none') {
+            bukaDetailPihak(namaPihakGabungan);
+        }
+
+        let semuaOk = true;
+        for (let idx = 0; idx < alokasi.length; idx++) {
+            const { trx, potong, sisaBaru } = alokasi[idx];
+            const res = await kirimPostMutasi({
+                action: 'cicil',
+                id: String(trx.ID),
+                nominalCicilan: potong,
+                sisaJumlah: sisaBaru,
+                tanggal: tglCicil,
+                akun: trx.Akun || akunAktif
+            }, snap, 'Gagal menyimpan cicilan gabungan ke server.', { skipReload: true, silentError: true });
+            if (!res.ok) semuaOk = false;
+        }
+
+        await muatDataDariServer(true);
+        if (!semuaOk) {
+            await tampilkanAlert(
+                'Sebagian atau seluruh cicilan masuk ke antrean simpan ulang. Cek badge Gagal Simpan bila perlu.',
+                'Status Sinkronisasi Cicilan',
+                '⚠️'
+            );
+        }
         return;
     }
 
     let target = seluruhTransaksi.find(t => String(t.ID) === String(idTrx));
     if (!target) return;
 
-    mintaVerifikasiPinJikaPerlu(target.Akun || akunAktif, async (pin) => {
-        const snap = ambilSnapshotState();
-        const { jumlahAwal } = hitungRingkasanTransaksi(target);
-        target.JumlahAwal = jumlahAwal;
+    const snap = ambilSnapshotState();
+    const { jumlahAwal } = hitungRingkasanTransaksi(target);
+    target.JumlahAwal = jumlahAwal;
 
-        let sisaBaru = Number(target.Jumlah) - nominalCicil;
-        if (sisaBaru < 0) sisaBaru = 0;
+    let sisaBaru = Number(target.Jumlah) - nominalCicil;
+    if (sisaBaru < 0) sisaBaru = 0;
 
-        target.Jumlah = sisaBaru;
-        if (sisaBaru === 0) target.Kategori = target.Kategori.includes('Piutang') ? 'Piutang Lunas' : 'Hutang Lunas';
+    target.Jumlah = sisaBaru;
+    if (sisaBaru === 0) target.Kategori = target.Kategori.includes('Piutang') ? 'Piutang Lunas' : 'Hutang Lunas';
 
-        let riwayatList = ambilRiwayatCicilanTrx(idTrx).slice();
-        const entry = { tanggal: tglCicil, nominal: nominalCicil, sisa: sisaBaru };
-        riwayatList.push(entry);
+    let riwayatList = ambilRiwayatCicilanTrx(idTrx).slice();
+    const entry = { tanggal: tglCicil, nominal: nominalCicil, sisa: sisaBaru };
+    riwayatList.push(entry);
+    localStorage.setItem('riwayat_cicil_' + idTrx, JSON.stringify(riwayatList));
+    if (!riwayatCicilanServer[String(idTrx)]) riwayatCicilanServer[String(idTrx)] = [];
+    riwayatCicilanServer[String(idTrx)].push(entry);
+
+    tutupModalCicil();
+    renderApp();
+
+    const hasil = await kirimPostMutasi({
+        action: 'cicil',
+        id: String(idTrx),
+        nominalCicilan: nominalCicil,
+        sisaJumlah: sisaBaru,
+        tanggal: tglCicil,
+        akun: target.Akun || akunAktif
+    }, snap, 'Gagal menyimpan cicilan ke server.');
+
+    if (!hasil.ok && !hasil.unauthorized) {
         localStorage.setItem('riwayat_cicil_' + idTrx, JSON.stringify(riwayatList));
-        if (!riwayatCicilanServer[String(idTrx)]) riwayatCicilanServer[String(idTrx)] = [];
-        riwayatCicilanServer[String(idTrx)].push(entry);
-
-        tutupModalCicil();
-        renderApp();
-
-        const hasil = await kirimPostMutasi({
-            action: 'cicil',
-            id: String(idTrx),
-            nominalCicilan: nominalCicil,
-            sisaJumlah: sisaBaru,
-            tanggal: tglCicil,
-            akun: target.Akun || akunAktif,
-            pin: pin
-        }, snap, 'Gagal menyimpan cicilan ke server.');
-
-        if (!hasil.ok && !hasil.unauthorized) {
-            localStorage.setItem('riwayat_cicil_' + idTrx, JSON.stringify(riwayatList));
-        }
-    });
+    }
 }
 
 async function simpanTransaksiOnline(event, kategori) {
@@ -694,45 +665,42 @@ async function simpanTransaksiOnline(event, kategori) {
         return;
     }
 
-    mintaVerifikasiPinJikaPerlu(akunAktif, async (pin) => {
-        const snap = ambilSnapshotState();
-        const labelAwal = kategori === 'Piutang' ? 'Simpan Piutang' : 'Simpan Hutang';
-        btn.innerText = 'Menyimpan...';
-        btn.disabled = true;
+    const snap = ambilSnapshotState();
+    const labelAwal = kategori === 'Piutang' ? 'Simpan Piutang' : 'Simpan Hutang';
+    btn.innerText = 'Menyimpan...';
+    btn.disabled = true;
 
-        const trxBaru = {
-            ID: 'TRX-' + Date.now(),
-            Tanggal: tanggal,
-            Nama: nama,
-            Kategori: kategori,
-            Jumlah: rawJumlah,
-            JumlahAwal: rawJumlah,
-            Keterangan: ket,
-            Akun: akunAktif
-        };
-        seluruhTransaksi.push(trxBaru);
-        renderApp();
+    const trxBaru = {
+        ID: 'TRX-' + Date.now(),
+        Tanggal: tanggal,
+        Nama: nama,
+        Kategori: kategori,
+        Jumlah: rawJumlah,
+        JumlahAwal: rawJumlah,
+        Keterangan: ket,
+        Akun: akunAktif
+    };
+    seluruhTransaksi.push(trxBaru);
+    renderApp();
 
-        const hasil = await kirimPostMutasi({
-            action: 'tambah',
-            id: trxBaru.ID,
-            tanggal: tanggal,
-            nama: nama,
-            kategori: kategori,
-            jumlah: rawJumlah,
-            keterangan: ket,
-            akun: akunAktif,
-            pin: pin
-        }, snap, `Gagal menyimpan ${kategori.toLowerCase()} baru.`);
+    const hasil = await kirimPostMutasi({
+        action: 'tambah',
+        id: trxBaru.ID,
+        tanggal: tanggal,
+        nama: nama,
+        kategori: kategori,
+        jumlah: rawJumlah,
+        keterangan: ket,
+        akun: akunAktif
+    }, snap, `Gagal menyimpan ${kategori.toLowerCase()} baru.`);
 
-        btn.innerText = labelAwal;
-        btn.disabled = false;
+    btn.innerText = labelAwal;
+    btn.disabled = false;
 
-        if (hasil.ok) {
-            formEl.reset();
-            tutupForm();
-        }
-    });
+    if (hasil.ok) {
+        formEl.reset();
+        tutupForm();
+    }
 }
 
 async function hapusDataOnline(idTrx) {
@@ -747,26 +715,23 @@ async function hapusDataOnline(idTrx) {
     );
     if (!yakin) return;
 
-    mintaVerifikasiPinJikaPerlu(akunAktif, async (pin) => {
-        const snap = ambilSnapshotState();
-        document.getElementById('modalDetail').style.display = 'none';
-        seluruhTransaksi = seluruhTransaksi.filter(t => String(t.ID) !== String(idTrx));
-        delete riwayatCicilanServer[String(idTrx)];
-        itemTerpilihSet.delete(idTrx);
-        renderApp();
-        localStorage.removeItem('riwayat_cicil_' + idTrx);
+    const snap = ambilSnapshotState();
+    document.getElementById('modalDetail').style.display = 'none';
+    seluruhTransaksi = seluruhTransaksi.filter(t => String(t.ID) !== String(idTrx));
+    delete riwayatCicilanServer[String(idTrx)];
+    itemTerpilihSet.delete(idTrx);
+    renderApp();
+    localStorage.removeItem('riwayat_cicil_' + idTrx);
 
-        const hasil = await kirimPostMutasi({
-            action: 'hapus',
-            id: String(idTrx),
-            akun: akunAktif,
-            pin: pin
-        }, snap, 'Gagal menghapus transaksi di server.');
+    const hasil = await kirimPostMutasi({
+        action: 'hapus',
+        id: String(idTrx),
+        akun: akunAktif
+    }, snap, 'Gagal menghapus transaksi di server.');
 
-        if (!hasil.ok && !hasil.unauthorized && snap.riwayat[String(idTrx)]) {
-            localStorage.setItem('riwayat_cicil_' + idTrx, JSON.stringify(snap.riwayat[String(idTrx)]));
-        }
-    });
+    if (!hasil.ok && !hasil.unauthorized && snap.riwayat[String(idTrx)]) {
+        localStorage.setItem('riwayat_cicil_' + idTrx, JSON.stringify(snap.riwayat[String(idTrx)]));
+    }
 }
 
 async function hapusMassal() {
@@ -783,30 +748,27 @@ async function hapusMassal() {
     );
     if (!yakin) return;
 
-    mintaVerifikasiPinJikaPerlu(akunAktif, async (pin) => {
-        const snap = ambilSnapshotState();
-        let ids = Array.from(itemTerpilihSet);
-        seluruhTransaksi = seluruhTransaksi.filter(t => !ids.includes(String(t.ID)));
-        itemTerpilihSet.clear();
-        renderApp();
-        ids.forEach(id => {
-            delete riwayatCicilanServer[String(id)];
-            localStorage.removeItem('riwayat_cicil_' + id);
-        });
-
-        const hasil = await kirimPostMutasi({
-            action: 'hapusBatch',
-            ids: ids,
-            akun: akunAktif,
-            pin: pin
-        }, snap, 'Gagal menghapus transaksi terpilih di server.');
-
-        if (!hasil.ok && !hasil.unauthorized) {
-            ids.forEach(id => {
-                if (snap.riwayat[String(id)]) {
-                    localStorage.setItem('riwayat_cicil_' + id, JSON.stringify(snap.riwayat[String(id)]));
-                }
-            });
-        }
+    const snap = ambilSnapshotState();
+    let ids = Array.from(itemTerpilihSet);
+    seluruhTransaksi = seluruhTransaksi.filter(t => !ids.includes(String(t.ID)));
+    itemTerpilihSet.clear();
+    renderApp();
+    ids.forEach(id => {
+        delete riwayatCicilanServer[String(id)];
+        localStorage.removeItem('riwayat_cicil_' + id);
     });
+
+    const hasil = await kirimPostMutasi({
+        action: 'hapusBatch',
+        ids: ids,
+        akun: akunAktif
+    }, snap, 'Gagal menghapus transaksi terpilih di server.');
+
+    if (!hasil.ok && !hasil.unauthorized) {
+        ids.forEach(id => {
+            if (snap.riwayat[String(id)]) {
+                localStorage.setItem('riwayat_cicil_' + id, JSON.stringify(snap.riwayat[String(id)]));
+            }
+        });
+    }
 }
