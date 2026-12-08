@@ -3,6 +3,7 @@ function deskripsiAksiMutasi(payload) {
     if (act === 'tambah') return `Tambah ${payload.kategori || 'Transaksi'} (${payload.nama || '-'} • ${formatRupiah(payload.jumlah)})`;
     if (act === 'alihkanPiutang') return `Alihkan Piutang ke ${payload.penerimaNama || '-'} (${Array.isArray(payload.items) ? payload.items.length : 0} item)`;
     if (act === 'cicil') return `Cicilan ID ${payload.id || '-'} (${formatRupiah(payload.nominalCicilan)})`;
+    if (act === 'editCicilan') return `Edit Cicilan ID ${payload.id || '-'}`;
     if (act === 'editSemuaDetail') return `Edit Detail (${payload.nama || payload.id || '-'})`;
     if (act === 'editKategori') return `Pelunasan ID ${payload.id || '-'}`;
     if (act === 'editKategoriBatch') return `Pelunasan Massal (${Array.isArray(payload.ids) ? payload.ids.length : 0} item)`;
@@ -48,7 +49,7 @@ function tambahKeAntreanGagal(payload, pesanError, butuhPin = false, snapBefore 
         waktu: new Date().toISOString(),
         ringkasan: deskripsiAksiMutasi(payload),
         pesanError: pesanError || 'Gagal terhubung ke server',
-        butuhPin: Boolean(butuhPin),
+        butuhPin: false,
         payload: { ...payload },
         snapBefore: snapBefore || null
     };
@@ -83,7 +84,7 @@ function renderDaftarAntreanGagal() {
                     <p class="text-xs font-bold text-slate-900 truncate">${item.ringkasan}</p>
                     <p class="text-[11px] text-slate-500">Gagal pada: ${formatTanggalIndo(item.waktu.slice(0, 10))} ${item.waktu.slice(11, 19)}</p>
                 </div>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${item.butuhPin ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}">${item.butuhPin ? 'Perlu PIN' : 'Gagal Kirim'}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 bg-rose-100 text-rose-700">Gagal Kirim</span>
             </div>
             <p class="text-[11px] text-rose-700 bg-white/80 px-2.5 py-1.5 rounded-lg border border-rose-100 break-words">${item.pesanError}</p>
             <div class="flex items-center justify-end gap-1.5 pt-1">
@@ -146,39 +147,15 @@ async function cobaSimpanUlangItem(idx, opsi = {}) {
     const item = antreanGagalSimpan[idx];
     if (!item) return false;
 
-    const akunTerkait = item.payload && item.payload.akun ? item.payload.akun : akunAktif;
-    let pinDipakai = ambilPinSesi(akunTerkait) || (item.payload && item.payload.pin) || '';
+    const payloadKirim = { ...item.payload };
+    delete payloadKirim.pin;
 
-    if (item.butuhPin || (akunMemilikiPin(akunTerkait) && !pinDipakai)) {
-        if (opsi.otomatis) return false;
-        pinDipakai = await new Promise((resolve) => {
-            mintaVerifikasiPinJikaPerlu(akunTerkait, (pinBaru) => resolve(pinBaru));
-        });
-        if (!pinDipakai && akunMemilikiPin(akunTerkait)) {
-            return false;
-        }
-    }
-
-    const payloadKirim = { ...item.payload, pin: pinDipakai };
     antreanMutasiAktif++;
     perbaruiBadgeSinkron('syncing', '⟳ Mengirim ulang...');
 
     try {
         const res = await kirimPayloadMentah(payloadKirim);
         if (!res || res.status !== 'success') {
-            if (res && res.status === 'unauthorized') {
-                item.butuhPin = true;
-                item.payload.pin = '';
-                simpanPinSesi(akunTerkait, '');
-                item.pesanError = res.message || 'PIN akun salah atau perlu verifikasi ulang.';
-                simpanAntreanGagalKeStorage();
-                perbaruiIndikatorGagalSimpan();
-                perbaruiBadgeSinkron('error', '● Perlu PIN');
-                if (!opsi.otomatis) {
-                    await tampilkanAlert(item.pesanError, 'Akses PIN Ditolak', '🔐');
-                }
-                return false;
-            }
             throw new Error((res && res.message) || 'Gagal mengirim ulang perubahan ke server.');
         }
 
@@ -226,11 +203,6 @@ async function cobaSimpanUlangSemua(opsi = {}) {
     let suksesCount = 0;
     let i = 0;
     while (i < antreanGagalSimpan.length) {
-        const currentItem = antreanGagalSimpan[i];
-        if (opsi.otomatis && currentItem.butuhPin) {
-            i++;
-            continue;
-        }
         const lenSebelum = antreanGagalSimpan.length;
         const ok = await cobaSimpanUlangItem(i, opsi);
         if (ok) {
@@ -261,29 +233,14 @@ async function cobaSimpanUlangSemua(opsi = {}) {
 
 async function kirimPostMutasi(payload, snapBefore, pesanErrorFallback = 'Gagal menyinkronkan perubahan ke Google Sheets.', opsi = {}) {
     const skipReload = Boolean(opsi && opsi.skipReload);
+    const payloadBersih = { ...payload };
+    delete payloadBersih.pin;
+
     antreanMutasiAktif++;
     perbaruiBadgeSinkron('syncing');
     try {
-        const res = await kirimPayloadMentah(payload);
+        const res = await kirimPayloadMentah(payloadBersih);
         if (!res || res.status !== 'success') {
-            if (res && res.status === 'unauthorized') {
-                simpanPinSesi(akunAktif, '');
-                pulihkanSnapshotState(snapBefore);
-                tambahKeAntreanGagal(
-                    { ...payload, pin: '' },
-                    res.message || 'PIN tidak valid. Verifikasi ulang PIN sebelum simpan ulang.',
-                    true,
-                    snapBefore
-                );
-                perbaruiBadgeSinkron('error', '● Perlu PIN');
-                await tampilkanAlert(
-                    (res.message || 'PIN tidak valid.') + '\nPerubahan disimpan di daftar gagal simpan agar mudah dikirim ulang setelah verifikasi PIN.',
-                    'Akses PIN Ditolak',
-                    '🔐'
-                );
-                if (!skipReload) await muatDataDariServer(true);
-                return { ok: false, unauthorized: true, res };
-            }
             throw new Error((res && res.message) || pesanErrorFallback);
         }
         if (!skipReload) await muatDataDariServer(true);
@@ -292,7 +249,7 @@ async function kirimPostMutasi(payload, snapBefore, pesanErrorFallback = 'Gagal 
         return { ok: true, res };
     } catch (err) {
         const detailErr = err && err.message ? err.message : 'Koneksi terputus';
-        tambahKeAntreanGagal(payload, `${pesanErrorFallback} (${detailErr})`, false, snapBefore);
+        tambahKeAntreanGagal(payloadBersih, `${pesanErrorFallback} (${detailErr})`, false, snapBefore);
         perbaruiBadgeSinkron('error', `⚠ ${antreanGagalSimpan.length} Gagal`);
         if (!opsi.silentError) {
             await tampilkanAlert(
